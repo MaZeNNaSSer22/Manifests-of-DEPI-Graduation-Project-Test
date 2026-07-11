@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cargo-service
+  labels:
+    app: cargo-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cargo-service
+  template:
+    metadata:
+      labels:
+        app: cargo-service
+    spec:
+      containers:
+      - name: cargo-service
+        image: <YOUR_DOCKERHUB_USERNAME>/cargo-service:latest
+        ports:
+        - containerPort: 8000
+        env:
+        - name: TELEMETRY_SERVICE_URL
+          value: "http://telemetry-service:8000"
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "300m"
+            memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cargo-service
+spec:
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+  selector:
+    app: cargo-service

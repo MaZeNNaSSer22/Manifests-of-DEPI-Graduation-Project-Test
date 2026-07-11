@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: routing-service
+  namespace: default # يمكنك تغييره حسب الـ Namespace المستخدم في مشروعك
+  labels:
+    app: routing-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: routing-service
+  template:
+    metadata:
+      labels:
+        app: routing-service
+      annotations:
+        # هذه الـ Annotations تخبر Prometheus بعمل Scrape للمقاييس تلقائياً من بورت 8000
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: routing-service
+          # استبدل <YOUR_DOCKERHUB_USERNAME> باسم حسابك على Docker Hub
+          image: <YOUR_DOCKERHUB_USERNAME>/routing-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+
+          # إعدادات الـ Resources مهمة جداً لضمان استقرار الـ Cluster
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
+          # اختبارات الجاهزية والسلامة للـ Pod (تستخدم الـ endpoints المجهزة في كود الـ Go)
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          # تدعيم الجانب الأمني الخاص بالـ Non-root user المحدد في الـ Dockerfile
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: routing-service
+  namespace: default
+  labels:
+    app: routing-service
+spec:
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP
+      name: http
+  selector:
+    app: routing-service
+  type: ClusterIP # خدمة داخلية يتم الوصول إليها عبر الـ DNS الداخلي أو الـ Nginx Proxy
